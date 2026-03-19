@@ -12,6 +12,7 @@ import json
 import re as _re
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -24,6 +25,133 @@ try:
     from scripts.context_snapshot import save_context_manifest_and_snapshot  # type: ignore[no-redef]
 except ImportError:
     from context_snapshot import save_context_manifest_and_snapshot  # type: ignore[no-redef]
+
+
+def _iso_utc_now() -> str:
+    """
+    ISDoc:
+    - 功能: 生成 UTC ISO8601 时间戳（秒级）
+    """
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _emit_structured_log(
+    structured_log_fn: Callable[[str, dict[str, Any]], None] | None,
+    event: str,
+    *,
+    request_id: str | None,
+    interaction_id: str | None = None,
+    **fields: Any,
+) -> None:
+    """
+    ISDoc:
+    - 功能: 统一发送结构化日志（无 logger 时静默）
+    """
+    if structured_log_fn is None:
+        return
+    payload: dict[str, Any] = {"ts": _iso_utc_now()}
+    if request_id:
+        payload["request_id"] = request_id
+    if interaction_id:
+        payload["interaction_id"] = interaction_id
+    payload.update(fields)
+    structured_log_fn(event, payload)
+
+
+def _compute_poll_retry_delay(
+    error_count: int,
+    *,
+    base_seconds: float,
+    max_seconds: float,
+) -> float:
+    """
+    ISDoc:
+    - 功能: 计算轮询错误重试延迟（指数退避）
+    """
+    if error_count <= 1:
+        return min(base_seconds, max_seconds)
+    return min(base_seconds * (2 ** (error_count - 1)), max_seconds)
+
+
+def _compute_create_retry_delay(
+    error_count: int,
+    *,
+    base_seconds: float,
+    max_seconds: float,
+) -> float:
+    """
+    ISDoc:
+    - 功能: 计算 create 阶段错误重试延迟（指数退避）
+    """
+    if error_count <= 1:
+        return min(base_seconds, max_seconds)
+    return min(base_seconds * (2 ** (error_count - 1)), max_seconds)
+
+
+def _is_retryable_poll_error(exc: Exception) -> bool:
+    """
+    ISDoc:
+    - 功能: 判断轮询异常是否可重试（基于常见网络/限流/服务端错误特征）
+    """
+    msg = str(exc).lower()
+    non_retryable_markers = (
+        "401",
+        "403",
+        "400",
+        "unauthorized",
+        "forbidden",
+        "invalid argument",
+        "permission denied",
+        "not found",
+    )
+    if any(marker in msg for marker in non_retryable_markers):
+        return False
+    retryable_markers = (
+        "429",
+        "500",
+        "502",
+        "503",
+        "504",
+        "timeout",
+        "temporarily unavailable",
+        "connection reset",
+        "connection aborted",
+        "network",
+    )
+    return any(marker in msg for marker in retryable_markers)
+
+
+def _is_retryable_create_error(exc: Exception) -> bool:
+    """
+    ISDoc:
+    - 功能: 判断 create 异常是否可重试（网络/限流/服务端错误）
+    """
+    msg = str(exc).lower()
+    non_retryable_markers = (
+        "401",
+        "403",
+        "400",
+        "unauthorized",
+        "forbidden",
+        "invalid argument",
+        "permission denied",
+    )
+    if any(marker in msg for marker in non_retryable_markers):
+        return False
+    retryable_markers = (
+        "429",
+        "500",
+        "502",
+        "503",
+        "504",
+        "resource exhausted",
+        "timeout",
+        "temporarily unavailable",
+        "connection reset",
+        "connection aborted",
+        "network",
+    )
+    return any(marker in msg for marker in retryable_markers)
 
 
 def cmd_start_flow(
@@ -48,12 +176,26 @@ def cmd_start_flow(
     cleanup_context_store_fn: Callable[[Any, str], None],
     save_research_cache_fn: Callable[[str, str, bool, str], None],
     poll_and_save_fn: Callable[..., None],
+    request_id: str | None = None,
+    structured_log_fn: Callable[[str, dict[str, Any]], None] | None = None,
+    poll_error_max_retries: int = 0,
+    poll_retry_base_seconds: float = 1.0,
+    poll_retry_max_seconds: float = 30.0,
+    create_error_max_retries: int = 0,
+    create_retry_base_seconds: float = 1.0,
+    create_retry_max_seconds: float = 30.0,
 ) -> None:
     """
     ISDoc:
     - 功能: start 命令主流程（解析输入->创建任务->可选阻塞保存）
     """
     client = get_client_fn()
+    _emit_structured_log(
+        structured_log_fn,
+        "start_flow_entered",
+        request_id=request_id,
+        depth=getattr(args, "depth", "standard"),
+    )
     query: str = args.query or ""
     if args.input_file:
         if query:
@@ -157,6 +299,13 @@ def cmd_start_flow(
         cached = check_cache_fn(cache_key)
         if cached is not None:
             cached_id = cached["interaction_id"]
+            _emit_structured_log(
+                structured_log_fn,
+                "cache_hit",
+                request_id=request_id,
+                interaction_id=cached_id,
+                cache_key=cache_key,
+            )
             console.print(
                 f"[green]Using cached result[/green] (ID: [bold]{cached_id}[/bold], "
                 f"depth={cached.get('depth', 'standard')})"
@@ -296,22 +445,81 @@ def cmd_start_flow(
             original_query = input_path.read_text().strip()
 
     console.print("Starting deep research...")
-    try:
-        interaction = client.interactions.create(**create_kwargs)
-    except Exception as exc:
-        if file_search_store_names and "config" in create_kwargs:
-            console.print("[yellow]Note:[/yellow] Retrying without file search store config...")
-            del create_kwargs["config"]
-            try:
-                interaction = client.interactions.create(**create_kwargs)
-            except Exception as inner_exc:
-                console.print(f"[red]Error:[/red] {inner_exc}")
+    _emit_structured_log(
+        structured_log_fn,
+        "interaction_create_attempt",
+        request_id=request_id,
+        grounded=bool(file_search_store_names),
+    )
+    create_error_count = 0
+    tried_without_config = False
+    while True:
+        try:
+            interaction = client.interactions.create(**create_kwargs)
+            break
+        except Exception as exc:
+            if file_search_store_names and "config" in create_kwargs and not tried_without_config:
+                tried_without_config = True
+                console.print("[yellow]Note:[/yellow] Retrying without file search store config...")
+                _emit_structured_log(
+                    structured_log_fn,
+                    "interaction_create_retry_without_config",
+                    request_id=request_id,
+                    error=str(exc),
+                )
+                del create_kwargs["config"]
+                continue
+
+            if not _is_retryable_create_error(exc):
+                _emit_structured_log(
+                    structured_log_fn,
+                    "interaction_create_non_retryable",
+                    request_id=request_id,
+                    error=str(exc),
+                )
+                console.print(f"[red]Error:[/red] {exc}")
                 sys.exit(1)
-        else:
-            console.print(f"[red]Error:[/red] {exc}")
-            sys.exit(1)
+
+            create_error_count += 1
+            if create_error_max_retries > 0 and create_error_count > create_error_max_retries:
+                _emit_structured_log(
+                    structured_log_fn,
+                    "interaction_create_retries_exhausted",
+                    request_id=request_id,
+                    error=str(exc),
+                    max_retries=create_error_max_retries,
+                )
+                console.print(
+                    f"[red]Error:[/red] Create failed after {create_error_max_retries} retries: {exc}"
+                )
+                sys.exit(1)
+
+            retry_delay = _compute_create_retry_delay(
+                create_error_count,
+                base_seconds=create_retry_base_seconds,
+                max_seconds=create_retry_max_seconds,
+            )
+            _emit_structured_log(
+                structured_log_fn,
+                "interaction_create_retry",
+                request_id=request_id,
+                error=str(exc),
+                retry_count=create_error_count,
+                retry_in_seconds=round(retry_delay, 2),
+            )
+            console.print(
+                f"[yellow]Warning:[/yellow] Create failed (retry {create_error_count}) in {retry_delay:.1f}s: {exc}"
+            )
+            time.sleep(retry_delay)
 
     interaction_id = interaction.id
+    _emit_structured_log(
+        structured_log_fn,
+        "interaction_created",
+        request_id=request_id,
+        interaction_id=interaction_id,
+        status=getattr(interaction, "status", None),
+    )
     add_research_id_fn(interaction_id)
     console.print(f"[green]Research started.[/green]")
     console.print(f"  ID: [bold]{interaction_id}[/bold]")
@@ -392,8 +600,20 @@ def cmd_start_flow(
                 regenerate_failed_only=bool(getattr(args, "regenerate_failed_only", True)),
                 max_regeneration_attempts=int(getattr(args, "max_regeneration_attempts", 1) or 1),
                 regeneration_status_threshold=getattr(args, "regeneration_status_threshold", "blocked"),
+                request_id=request_id,
+                structured_log_fn=structured_log_fn,
+                poll_error_max_retries=poll_error_max_retries,
+                poll_retry_base_seconds=poll_retry_base_seconds,
+                poll_retry_max_seconds=poll_retry_max_seconds,
             )
             save_research_cache_fn(cache_key, interaction_id, grounded, depth)
+            _emit_structured_log(
+                structured_log_fn,
+                "cache_saved",
+                request_id=request_id,
+                interaction_id=interaction_id,
+                cache_key=cache_key,
+            )
         finally:
             if context_store_name and not keep_context:
                 cleanup_context_store_fn(client, context_store_name)
@@ -436,12 +656,23 @@ def poll_and_save_flow(
     estimate_usage_from_output_fn: Callable[..., dict],
     write_output_dir_fn: Callable[..., dict],
     convert_report_fn: Callable[[str, str, str], None],
+    request_id: str | None = None,
+    structured_log_fn: Callable[[str, dict[str, Any]], None] | None = None,
+    poll_error_max_retries: int = 0,
+    poll_retry_base_seconds: float = 1.0,
+    poll_retry_max_seconds: float = 30.0,
 ) -> None:
     """
     ISDoc:
     - 功能: poll + postprocess 主链路
     """
     console.print("Waiting for research to complete...")
+    _emit_structured_log(
+        structured_log_fn,
+        "poll_flow_started",
+        request_id=request_id,
+        interaction_id=interaction_id,
+    )
     history: list[dict] = []
     use_adaptive = False
     if adaptive_poll:
@@ -473,25 +704,68 @@ def poll_and_save_flow(
         steps_dir.mkdir(parents=True, exist_ok=True)
 
     prev_output_count = 0
+    consecutive_poll_errors = 0
     start_time = time.monotonic()
     with Live(Spinner("dots", text="Researching..."), console=console, refresh_per_second=4) as live:
         while True:
             elapsed = time.monotonic() - start_time
             if elapsed > timeout:
                 live.update(Text(f"Timed out after {int(elapsed)}s.", style="red bold"))
+                _emit_structured_log(
+                    structured_log_fn,
+                    "poll_flow_timeout",
+                    request_id=request_id,
+                    interaction_id=interaction_id,
+                    elapsed_seconds=int(elapsed),
+                )
                 console.print(f"[red]Error:[/red] Research timed out after {int(elapsed)} seconds.")
                 console.print(f"Use [bold]research.py status {interaction_id}[/bold] to check later.")
                 sys.exit(1)
             try:
                 interaction = client.interactions.get(interaction_id)
+                consecutive_poll_errors = 0
             except Exception as exc:
-                interval = (
-                    get_adaptive_poll_interval_fn(elapsed, history, grounded)
-                    if use_adaptive
-                    else get_poll_interval_fn(elapsed)
+                if not _is_retryable_poll_error(exc):
+                    _emit_structured_log(
+                        structured_log_fn,
+                        "poll_error_non_retryable",
+                        request_id=request_id,
+                        interaction_id=interaction_id,
+                        error=str(exc),
+                    )
+                    live.update(Text(f"Non-retryable poll error: {exc}", style="red bold"))
+                    console.print(f"[red]Error:[/red] Poll failed with non-retryable error: {exc}")
+                    sys.exit(1)
+                consecutive_poll_errors += 1
+                retry_interval = _compute_poll_retry_delay(
+                    consecutive_poll_errors,
+                    base_seconds=poll_retry_base_seconds,
+                    max_seconds=poll_retry_max_seconds,
                 )
+                _emit_structured_log(
+                    structured_log_fn,
+                    "poll_error_retry",
+                    request_id=request_id,
+                    interaction_id=interaction_id,
+                    error=str(exc),
+                    consecutive_errors=consecutive_poll_errors,
+                    retry_in_seconds=round(retry_interval, 2),
+                )
+                if poll_error_max_retries > 0 and consecutive_poll_errors > poll_error_max_retries:
+                    _emit_structured_log(
+                        structured_log_fn,
+                        "poll_error_exhausted",
+                        request_id=request_id,
+                        interaction_id=interaction_id,
+                        max_retries=poll_error_max_retries,
+                    )
+                    live.update(Text("Polling failed after retries.", style="red bold"))
+                    console.print(
+                        f"[red]Error:[/red] Polling failed after {poll_error_max_retries} retries: {exc}"
+                    )
+                    sys.exit(1)
                 live.update(Text(f"Poll error (retrying): {exc}", style="yellow"))
-                time.sleep(interval)
+                time.sleep(retry_interval)
                 continue
 
             status = interaction.status
@@ -554,9 +828,24 @@ def poll_and_save_flow(
 
             if status == "completed":
                 live.update(Text("Research complete!", style="green bold"))
+                _emit_structured_log(
+                    structured_log_fn,
+                    "poll_flow_completed",
+                    request_id=request_id,
+                    interaction_id=interaction_id,
+                    elapsed_seconds=int(elapsed),
+                    poll_count=poll_count,
+                )
                 break
             elif status in ("failed", "cancelled"):
                 live.update(Text(f"Research {status}.", style="red bold"))
+                _emit_structured_log(
+                    structured_log_fn,
+                    "poll_flow_terminal",
+                    request_id=request_id,
+                    interaction_id=interaction_id,
+                    status=status,
+                )
                 console.print(f"[red]Research {status}.[/red]")
                 sys.exit(1)
 

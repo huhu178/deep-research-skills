@@ -19,9 +19,10 @@ import mimetypes
 import os
 import sys
 import time
+import uuid
 from functools import partial
 from pathlib import Path
-from typing import Literal
+from typing import Any, Callable, Literal
 
 from google import genai
 from google.genai import types
@@ -62,14 +63,10 @@ try:
         record_research_completion as _record_research_completion_adapter,
         save_state as _save_state_adapter,
     )
+    from scripts.concurrency_guard import create_concurrency_guard
+    from scripts.runtime_config import load_runtime_config
+    from scripts.state_backend import create_state_backend
     from scripts.store_resolver import resolve_store_name as _resolve_store_name_impl
-    from scripts.state_store import (
-        add_research_id as _add_research_id_impl,
-        get_state_path as _get_state_path_impl,
-        load_state as _load_state_impl,
-        record_research_completion as _record_research_completion_impl,
-        save_state as _save_state_impl,
-    )
     from scripts.research_plan_renderer import (
         compose_research_plan_document as _compose_research_plan_document_impl,
     )
@@ -131,14 +128,10 @@ except ImportError:
         record_research_completion as _record_research_completion_adapter,
         save_state as _save_state_adapter,
     )
+    from concurrency_guard import create_concurrency_guard  # type: ignore[no-redef]
+    from runtime_config import load_runtime_config  # type: ignore[no-redef]
+    from state_backend import create_state_backend  # type: ignore[no-redef]
     from store_resolver import resolve_store_name as _resolve_store_name_impl  # type: ignore[no-redef]
-    from state_store import (  # type: ignore[no-redef]
-        add_research_id as _add_research_id_impl,
-        get_state_path as _get_state_path_impl,
-        load_state as _load_state_impl,
-        record_research_completion as _record_research_completion_impl,
-        save_state as _save_state_impl,
-    )
     from research_plan_renderer import (  # type: ignore[no-redef]
         compose_research_plan_document as _compose_research_plan_document_impl,
     )
@@ -173,6 +166,26 @@ except ImportError:
     )
 
 console = Console(stderr=True)
+_RUNTIME_CONFIG = load_runtime_config()
+_STATE_BACKEND = create_state_backend(
+    _RUNTIME_CONFIG.state_backend,
+    state_filename=_RUNTIME_CONFIG.state_filename,
+)
+_CONCURRENCY_GUARD = create_concurrency_guard(
+    max_global=_RUNTIME_CONFIG.max_concurrent_global,
+    max_per_tenant=_RUNTIME_CONFIG.max_concurrent_per_tenant,
+)
+
+
+def _emit_structured_log(event: str, payload: dict) -> None:
+    """
+    ISDoc:
+    - 功能: 输出结构化日志（可通过配置开关）
+    """
+    if not _RUNTIME_CONFIG.structured_logs_enabled:
+        return
+    data = {"event": event, **payload}
+    console.print(f"[dim]{json.dumps(data, ensure_ascii=False)}[/dim]")
 
 DEFAULT_AGENT = os.environ.get(
     "GEMINI_DEEP_RESEARCH_AGENT",
@@ -987,12 +1000,12 @@ def _collect_files(
 
 def get_api_key() -> str:
     """Resolve the API key from environment variables."""
-    for var in ("GEMINI_DEEP_RESEARCH_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY"):
+    for var in _RUNTIME_CONFIG.api_key_env_vars:
         key = os.environ.get(var)
         if key:
             return key
     console.print("[red]Error:[/red] No API key found.")
-    console.print("Set one of: GEMINI_DEEP_RESEARCH_API_KEY, GOOGLE_API_KEY, GEMINI_API_KEY")
+    console.print(f"Set one of: {', '.join(_RUNTIME_CONFIG.api_key_env_vars)}")
     sys.exit(1)
 
 
@@ -1003,23 +1016,23 @@ def get_client() -> genai.Client:
 
 get_state_path = partial(
     _get_state_path_adapter,
-    get_state_path_fn=_get_state_path_impl,
+    backend=_STATE_BACKEND,
 )
 load_state = partial(
     _load_state_adapter,
-    load_state_fn=_load_state_impl,
+    backend=_STATE_BACKEND,
 )
 save_state = partial(
     _save_state_adapter,
-    save_state_fn=_save_state_impl,
+    backend=_STATE_BACKEND,
 )
 add_research_id = partial(
     _add_research_id_adapter,
-    add_research_id_fn=_add_research_id_impl,
+    backend=_STATE_BACKEND,
 )
 record_research_completion = partial(
     _record_research_completion_adapter,
-    record_research_completion_fn=_record_research_completion_impl,
+    backend=_STATE_BACKEND,
 )
 
 
@@ -1149,11 +1162,13 @@ _check_research_cache_bound = partial(
     _check_research_cache_impl,
     load_state_fn=load_state,
     save_state_fn=save_state,
+    ttl_seconds=_RUNTIME_CONFIG.cache_ttl_seconds,
 )
 _save_research_cache_bound = partial(
     _save_research_cache_impl,
     load_state_fn=load_state,
     save_state_fn=save_state,
+    ttl_seconds=_RUNTIME_CONFIG.cache_ttl_seconds,
 )
 _resolve_store_name_bound = partial(
     _resolve_store_name_impl,
@@ -2392,7 +2407,7 @@ def _build_research_plan_markdown(report_text: str) -> tuple[str, dict]:
         # 检查 API key 是否可用
         api_key_available = any(
             os.environ.get(var) for var in 
-            ("GEMINI_DEEP_RESEARCH_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY")
+            _RUNTIME_CONFIG.api_key_env_vars
         )
         
         if not api_key_available:
@@ -2877,28 +2892,56 @@ def _cleanup_context_store(client: genai.Client, store_name: str) -> None:
 
 def cmd_start(args: argparse.Namespace) -> None:
     """Start a new deep research interaction."""
-    _cmd_start_flow_impl(
-        args,
-        console=console,
-        default_agent=DEFAULT_AGENT,
-        prompt_templates=_PROMPT_TEMPLATES,
-        depth_configs=_DEPTH_CONFIGS,
-        get_client_fn=get_client,
-        resolve_store_name_fn=_resolve_store_name_bound,
-        normalize_mode_fn=normalize_mode,
-        get_cache_key_fn=_get_cache_key_impl,
-        check_cache_fn=_check_research_cache_bound,
-        load_state_fn=load_state,
-        save_state_fn=save_state,
-        add_research_id_fn=add_research_id,
-        estimate_context_cost_fn=_estimate_context_cost,
-        estimate_research_cost_fn=_estimate_research_cost,
-        detect_prompt_template_fn=_detect_prompt_template,
-        upload_context_files_fn=_upload_context_files,
-        cleanup_context_store_fn=_cleanup_context_store,
-        save_research_cache_fn=_save_research_cache_bound,
-        poll_and_save_fn=_poll_and_save,
+    request_id = uuid.uuid4().hex[:12]
+    tenant_id = _RUNTIME_CONFIG.tenant_id
+    if not _CONCURRENCY_GUARD.acquire(tenant_id):
+        console.print("[red]Error:[/red] Concurrency limit reached. Please retry later.")
+        _emit_structured_log(
+            "concurrency_rejected",
+            {"request_id": request_id, "tenant_id": tenant_id},
+        )
+        sys.exit(1)
+    _emit_structured_log(
+        "concurrency_acquired",
+        {"request_id": request_id, "tenant_id": tenant_id},
     )
+    try:
+        _cmd_start_flow_impl(
+            args,
+            console=console,
+            default_agent=DEFAULT_AGENT,
+            prompt_templates=_PROMPT_TEMPLATES,
+            depth_configs=_DEPTH_CONFIGS,
+            get_client_fn=get_client,
+            resolve_store_name_fn=_resolve_store_name_bound,
+            normalize_mode_fn=normalize_mode,
+            get_cache_key_fn=_get_cache_key_impl,
+            check_cache_fn=_check_research_cache_bound,
+            load_state_fn=load_state,
+            save_state_fn=save_state,
+            add_research_id_fn=add_research_id,
+            estimate_context_cost_fn=_estimate_context_cost,
+            estimate_research_cost_fn=_estimate_research_cost,
+            detect_prompt_template_fn=_detect_prompt_template,
+            upload_context_files_fn=_upload_context_files,
+            cleanup_context_store_fn=_cleanup_context_store,
+            save_research_cache_fn=_save_research_cache_bound,
+            poll_and_save_fn=_poll_and_save,
+            request_id=request_id,
+            structured_log_fn=_emit_structured_log,
+            poll_error_max_retries=_RUNTIME_CONFIG.poll_error_max_retries,
+            poll_retry_base_seconds=_RUNTIME_CONFIG.poll_retry_base_seconds,
+            poll_retry_max_seconds=_RUNTIME_CONFIG.poll_retry_max_seconds,
+            create_error_max_retries=_RUNTIME_CONFIG.create_error_max_retries,
+            create_retry_base_seconds=_RUNTIME_CONFIG.create_retry_base_seconds,
+            create_retry_max_seconds=_RUNTIME_CONFIG.create_retry_max_seconds,
+        )
+    finally:
+        _CONCURRENCY_GUARD.release(tenant_id)
+        _emit_structured_log(
+            "concurrency_released",
+            {"request_id": request_id, "tenant_id": tenant_id},
+        )
 
 
 def _get_poll_interval(elapsed: float) -> float:
@@ -2930,6 +2973,11 @@ def _poll_and_save(
     regenerate_failed_only: bool = True,
     max_regeneration_attempts: int = 1,
     regeneration_status_threshold: str = "blocked",
+    request_id: str | None = None,
+    structured_log_fn: Callable[[str, dict[str, Any]], None] | None = None,
+    poll_error_max_retries: int = 0,
+    poll_retry_base_seconds: float = 1.0,
+    poll_retry_max_seconds: float = 30.0,
 ) -> None:
     """Poll until research completes, then save the report."""
     _poll_and_save_flow_impl(
@@ -2958,6 +3006,11 @@ def _poll_and_save(
         estimate_usage_from_output_fn=_estimate_usage_from_output,
         write_output_dir_fn=_write_output_dir,
         convert_report_fn=_convert_report,
+        request_id=request_id,
+        structured_log_fn=structured_log_fn,
+        poll_error_max_retries=poll_error_max_retries,
+        poll_retry_base_seconds=poll_retry_base_seconds,
+        poll_retry_max_seconds=poll_retry_max_seconds,
     )
 
 # ---------------------------------------------------------------------------

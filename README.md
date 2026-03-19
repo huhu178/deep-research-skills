@@ -83,6 +83,43 @@ Optional model configuration:
 | `GEMINI_MODEL` | Fallback model name | `gemini-3.1-pro-preview` |
 | `GEMINI_DEEP_RESEARCH_AGENT` | Deep research agent identifier | `deep-research-pro-preview-12-2025` |
 
+### Server runtime configuration (OpenClaw / self-hosted)
+
+These environment variables are useful when running `research.py` as a service endpoint in OpenClaw.
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `GEMINI_DEEP_RESEARCH_STATE_BACKEND` | State backend type (`file`) | `file` |
+| `GEMINI_DEEP_RESEARCH_STATE_FILE` | State file path for the file backend | `.gemini-research.json` |
+| `GEMINI_DEEP_RESEARCH_CACHE_TTL_SECONDS` | Cache TTL (seconds) for `researchCache` | `604800` |
+| `GEMINI_DEEP_RESEARCH_API_KEY_VARS` | Comma-separated API key env var priority | `GEMINI_DEEP_RESEARCH_API_KEY,GOOGLE_API_KEY,GEMINI_API_KEY` |
+| `GEMINI_DEEP_RESEARCH_STRUCTURED_LOGS` | Enable JSON-style structured logs (`1/0`) | `0` |
+| `GEMINI_DEEP_RESEARCH_POLL_ERROR_MAX_RETRIES` | Max retries for poll errors (`0` = unlimited) | `0` |
+| `GEMINI_DEEP_RESEARCH_POLL_RETRY_BASE_SECONDS` | Poll retry backoff base delay | `1.0` |
+| `GEMINI_DEEP_RESEARCH_POLL_RETRY_MAX_SECONDS` | Poll retry backoff max delay | `30.0` |
+| `GEMINI_DEEP_RESEARCH_CREATE_ERROR_MAX_RETRIES` | Max retries for interaction create errors (`0` = no extra retries) | `0` |
+| `GEMINI_DEEP_RESEARCH_CREATE_RETRY_BASE_SECONDS` | Create retry backoff base delay | `1.0` |
+| `GEMINI_DEEP_RESEARCH_CREATE_RETRY_MAX_SECONDS` | Create retry backoff max delay | `30.0` |
+| `GEMINI_DEEP_RESEARCH_MAX_CONCURRENT_GLOBAL` | In-process global concurrency limit (`0` = unlimited) | `0` |
+| `GEMINI_DEEP_RESEARCH_MAX_CONCURRENT_PER_TENANT` | In-process per-tenant concurrency limit (`0` = unlimited) | `0` |
+| `GEMINI_DEEP_RESEARCH_TENANT_ID` | Tenant identifier used for per-tenant limits | `default` |
+
+Recommended production baseline:
+
+```bash
+export GEMINI_DEEP_RESEARCH_STRUCTURED_LOGS=1
+export GEMINI_DEEP_RESEARCH_POLL_ERROR_MAX_RETRIES=10
+export GEMINI_DEEP_RESEARCH_CREATE_ERROR_MAX_RETRIES=5
+export GEMINI_DEEP_RESEARCH_MAX_CONCURRENT_GLOBAL=8
+export GEMINI_DEEP_RESEARCH_MAX_CONCURRENT_PER_TENANT=2
+```
+
+You can start from [`docs/openclaw.env.example`](docs/openclaw.env.example) and load it into your runtime environment.
+
+Notes:
+- `state_backend` currently supports `file`; keep the key set for forward compatibility.
+- Concurrency guard is in-process. For multi-instance deployment, add a distributed limiter in your orchestrator/gateway.
+
 ## Quick Start
 
 ```bash
