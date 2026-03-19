@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>URPE 项目框架图（agent-deep-research）</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #0b1020;
+        --bg2: #0e1630;
+        --card: rgba(255, 255, 255, 0.06);
+        --card2: rgba(255, 255, 255, 0.08);
+        --border: rgba(255, 255, 255, 0.14);
+        --text: rgba(255, 255, 255, 0.92);
+        --muted: rgba(255, 255, 255, 0.7);
+        --muted2: rgba(255, 255, 255, 0.58);
+        --accent: #7c3aed;
+        --accent2: #22c55e;
+        --warn: #f59e0b;
+        --danger: #ef4444;
+        --shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+        --radius-lg: 22px;
+        --radius-md: 14px;
+        --radius-sm: 10px;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+          "Courier New", monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+          Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        background: radial-gradient(1200px 700px at 18% 8%, rgba(124, 58, 237, 0.35), transparent 55%),
+          radial-gradient(1000px 650px at 85% 18%, rgba(34, 197, 94, 0.22), transparent 60%),
+          linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+        color: var(--text);
+        padding: 28px 16px 64px;
+        line-height: 1.7;
+      }
+
+      .container {
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+
+      .topbar {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+      }
+
+      .brand {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        background: rgba(124, 58, 237, 0.14);
+        border: 1px solid rgba(124, 58, 237, 0.28);
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .search {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex: 1;
+        min-width: 260px;
+        justify-content: flex-end;
+      }
+
+      .search input {
+        width: min(560px, 100%);
+        padding: 10px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+        outline: none;
+      }
+
+      .search input::placeholder {
+        color: rgba(255, 255, 255, 0.55);
+      }
+
+      header.hero {
+        border: 1px solid var(--border);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.03));
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow);
+        padding: 26px 24px;
+        margin-bottom: 20px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      header.hero::before {
+        content: "";
+        position: absolute;
+        inset: -220px -220px auto auto;
+        width: 520px;
+        height: 520px;
+        background: radial-gradient(circle, rgba(124, 58, 237, 0.26), transparent 60%);
+        filter: blur(2px);
+        transform: rotate(25deg);
+        pointer-events: none;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+        font-weight: 780;
+        letter-spacing: 0.01em;
+      }
+
+      .subtitle {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+        max-width: 92ch;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 14px;
+      }
+
+      .card {
+        border: 1px solid var(--border);
+        background: var(--card);
+        border-radius: var(--radius-lg);
+        padding: 18px 18px;
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.25);
+      }
+
+      .span-6 {
+        grid-column: span 6;
+      }
+      .span-7 {
+        grid-column: span 7;
+      }
+      .span-5 {
+        grid-column: span 5;
+      }
+      .span-12 {
+        grid-column: span 12;
+      }
+
+      @media (max-width: 980px) {
+        .span-6,
+        .span-7,
+        .span-5 {
+          grid-column: span 12;
+        }
+      }
+
+      h2 {
+        margin: 0 0 10px;
+        font-size: 16px;
+        letter-spacing: 0.02em;
+        font-weight: 720;
+      }
+
+      .k {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .tagrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.06);
+        color: rgba(255, 255, 255, 0.84);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .tag b {
+        color: rgba(255, 255, 255, 0.92);
+        font-weight: 700;
+      }
+
+      .tag.ok {
+        border-color: rgba(34, 197, 94, 0.35);
+        background: rgba(34, 197, 94, 0.12);
+      }
+      .tag.warn {
+        border-color: rgba(245, 158, 11, 0.4);
+        background: rgba(245, 158, 11, 0.12);
+      }
+      .tag.danger {
+        border-color: rgba(239, 68, 68, 0.42);
+        background: rgba(239, 68, 68, 0.1);
+      }
+      .tag.accent {
+        border-color: rgba(124, 58, 237, 0.42);
+        background: rgba(124, 58, 237, 0.14);
+      }
+
+      pre {
+        margin: 12px 0 0;
+        padding: 12px 12px;
+        border-radius: var(--radius-md);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(0, 0, 0, 0.28);
+        overflow-x: auto;
+      }
+
+      code,
+      pre code {
+        font-family: var(--mono);
+        font-size: 12.5px;
+        color: rgba(255, 255, 255, 0.88);
+      }
+
+      .muted {
+        color: var(--muted);
+        margin: 8px 0 0;
+        font-size: 13px;
+      }
+
+      .muted small {
+        color: var(--muted2);
+      }
+
+      .hr {
+        height: 1px;
+        margin: 16px 0;
+        background: rgba(255, 255, 255, 0.12);
+      }
+
+      .toc {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .toc a {
+        color: rgba(255, 255, 255, 0.86);
+        text-decoration: none;
+        padding: 7px 11px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      .toc a:hover {
+        border-color: rgba(124, 58, 237, 0.5);
+        background: rgba(124, 58, 237, 0.12);
+      }
+
+      .section {
+        scroll-margin-top: 14px;
+      }
+
+      details {
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: var(--radius-md);
+        background: rgba(255, 255, 255, 0.05);
+        padding: 12px 12px;
+        margin-top: 10px;
+      }
+
+      summary {
+        cursor: pointer;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.9);
+      }
+
+      .tbl {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+        overflow: hidden;
+        border-radius: var(--radius-md);
+      }
+
+      .tbl th,
+      .tbl td {
+        padding: 10px 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        text-align: left;
+        vertical-align: top;
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.86);
+      }
+
+      .tbl th {
+        color: rgba(255, 255, 255, 0.92);
+        background: rgba(255, 255, 255, 0.06);
+        font-weight: 760;
+      }
+
+      .foot {
+        margin-top: 18px;
+        color: var(--muted2);
+        font-size: 12px;
+      }
+
+      .hitmark {
+        outline: 2px solid rgba(245, 158, 11, 0.5);
+        background: rgba(245, 158, 11, 0.08);
+      }
+
+      .diagram {
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: var(--radius-lg);
+        background: rgba(255, 255, 255, 0.04);
+        padding: 14px 14px;
+        overflow-x: auto;
+      }
+
+      .diagram .mermaid {
+        min-width: 980px;
+      }
+
+      .note {
+        border: 1px solid rgba(34, 197, 94, 0.28);
+        background: rgba(34, 197, 94, 0.10);
+        border-radius: var(--radius-md);
+        padding: 12px 12px;
+        color: rgba(255, 255, 255, 0.86);
+        font-size: 13px;
+        margin-top: 10px;
+      }
+
+      .note b {
+        color: rgba(255, 255, 255, 0.92);
+        font-weight: 800;
+      }
+
+      .warnnote {
+        border-color: rgba(245, 158, 11, 0.35);
+        background: rgba(245, 158, 11, 0.10);
+      }
+
+      .small {
+        font-size: 12px;
+        color: var(--muted2);
+      }
+
+      .lead {
+        font-size: 14px;
+        color: rgba(255, 255, 255, 0.86);
+        margin-top: 8px;
+      }
+
+      .callout {
+        border: 1px solid rgba(124, 58, 237, 0.34);
+        background: rgba(124, 58, 237, 0.12);
+        border-radius: var(--radius-lg);
+        padding: 16px 16px;
+        margin-top: 12px;
+      }
+
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .col6 {
+        grid-column: span 6;
+      }
+      @media (max-width: 980px) {
+        .col6 {
+          grid-column: span 12;
+        }
+      }
+
+      .list {
+        margin: 10px 0 0;
+        padding-left: 18px;
+        color: rgba(255, 255, 255, 0.82);
+        font-size: 13px;
+      }
+      .list li {
+        margin: 6px 0;
+      }
+
+      .kv {
+        display: grid;
+        grid-template-columns: 160px 1fr;
+        gap: 10px;
+        margin-top: 10px;
+        font-size: 13px;
+      }
+      .kv div {
+        padding: 9px 10px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: var(--radius-md);
+        background: rgba(255, 255, 255, 0.05);
+      }
+      .kv b {
+        color: rgba(255, 255, 255, 0.92);
+      }
+
+      .hidecode pre,
+      .hidecode code {
+        display: none;
+      }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <div class="topbar">
+        <div class="brand">
+          <span class="pill">URPE / 通用科研规划引擎</span>
+          <span class="pill" style="background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.25);">
+            agent-deep-research
+          </span>
+        </div>
+        <div class="search">
+          <input id="q" type="search" placeholder="搜索：模块名 / 输出文件 / gate / regeneration / methodology..." />
+        </div>
+      </div>
+
+      <header class="hero">
+        <h1>URPE 项目框架图（框架图 / 流程图 / 门控图）</h1>
+        <p class="subtitle">
+          这份页面以<strong>图为主</strong>：你可以把它当作项目的“架构说明书首页”。它回答三件事：
+          <strong>系统由哪些组件构成</strong>、<strong>工件如何流转</strong>、<strong>哪些门控会阻止内容进入主文</strong>。
+        </p>
+        <div class="toc">
+          <a href="#exec">领导一页读懂</a>
+          <a href="#arch">框架图（系统/组件）</a>
+          <a href="#dataflow">流程图（工件/数据流）</a>
+          <a href="#qcfix">闭环图（质控→修复）</a>
+          <a href="#p3gate">门控图（P3）</a>
+          <a href="#deliverables">交付物图（输出目录）</a>
+        </div>
+      </header>
+
+      <div class="grid">
+        <section id="exec" class="card span-12 section" data-keywords="领导 一页读懂 介绍 价值 交付物 怎么用 怎么看 风险 下一步">
+          <h2>领导一页读懂（文字版）</h2>
+          <p class="lead">
+            <b>一句话</b>：这是一个“科研规划引擎”。输入一个研究主题，系统不仅给出规划文本，还会给出<strong>结构化证据与方案工件</strong>，并用<strong>质控与门控</strong>避免“看起来很强但关键要素缺失”的方案进入正式主文。
+          </p>
+
+          <div class="callout">
+            <div class="kv">
+              <div><b>解决的问题</b></div>
+              <div>把“深度研究长报告”变成“可执行科研规划”，并显式指出缺口、风险与可修复项。</div>
+              <div><b>输入</b></div>
+              <div>研究主题（可选：本地资料/代码/文档作为上下文）。</div>
+              <div><b>交付（你能拿走的文件）</b></div>
+              <div>
+                <b>研究报告</b>（<code>report.md</code>）+ <b>科研规划</b>（<code>research_plan.md/html</code>）+
+                <b>可审计工件</b>（若干 JSON：证据地图/假设/研究设计/质控结果/门控结果/修复记录）。
+              </div>
+              <div><b>可控性</b></div>
+              <div>系统会给出“通过/需复核/阻断”状态；并记录每次自动修复尝试与原因，方便追责与复盘。</div>
+            </div>
+          </div>
+
+          <div class="cols">
+            <div class="col6">
+              <h3 style="margin: 10px 0 6px; color: rgba(255,255,255,0.92);">你怎么看结果是否“能交付”</h3>
+              <ul class="list">
+                <li><b>先看总状态</b>：若存在关键缺失，会标记为“需复核/阻断”，不伪装成完整方案。</li>
+                <li><b>再看两类门控结论</b>：是否“值得做”（选题筛选），以及“证据是否足够硬”（证据强度）。</li>
+                <li><b>最后看附录表格</b>：缺什么、怎么补、哪些能自动补、哪些必须人工判断。</li>
+              </ul>
+            </div>
+            <div class="col6">
+              <h3 style="margin: 10px 0 6px; color: rgba(255,255,255,0.92);">系统为什么更像“引擎”而不是“写作工具”</h3>
+              <ul class="list">
+                <li><b>有工件</b>：每一步都有结构化输出（JSON），可对比、可回归测试。</li>
+                <li><b>有质控</b>：会抓关键方法学缺项（例如 validation / time zero / IV selection）。</li>
+                <li><b>有局部修复</b>：只修失败单元，不重写整篇，且有漂移检测与白名单限制。</li>
+                <li><b>有门控</b>：低价值或低证据内容不会进入主文“推荐路径”。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="note warnnote">
+            <b>风险提示（领导视角）</b>：这是“规划与方法学助手”，不是最终科研结论；P3 的门控是保守启发式，仍建议关键结论由团队复核确认。
+          </div>
+
+          <details>
+            <summary>（可选）如何运行一次并产出所有文档</summary>
+            <pre><code># PowerShell
+cd "D:\2026\20260228-keyan\deep-skills\24601-agent-deep-research"
+$env:GEMINI_DEEP_RESEARCH_API_KEY="你的key"
+
+uv run scripts/research.py start "给出一个可执行的科研规划" --mode research_planning --output-dir .\research-output --timeout 3600
+</code></pre>
+          </details>
+        </section>
+
+        <section id="arch" class="card span-12 section" data-keywords="框架图 架构图 architecture components system urpe deep research gemini scripts outputs">
+          <h2>框架图（系统/组件边界）</h2>
+          <div class="diagram">
+            <div class="mermaid">
+flowchart LR
+  U[用户/调用方<br/>Cursor / CLI / Agent] -->|start/query + 可选 context/store| CLI[scripts/research.py<br/>CLI 分发]
+  CLI --> FLOW[scripts/research_flow.py<br/>主流程: start/status/report/poll]
+  FLOW -->|create/poll| API[Google Gemini Interactions API]
+  API --> OUTS[interaction outputs<br/>多 step 文本]
+
+  FLOW --> ODIR[output/research-&lt;id&gt;/]
+  OUTS -->|拼装| REPORT[report.md]
+  FLOW --> WR[scripts/research_output.py<br/>落盘/元数据/工件写入]
+  WR --> URPE[URPE 工件生成<br/>P0/P1/P2/P2.6/P3]
+  URPE --> ART[(JSON 工件集)]
+
+  ART --> PLAN[scripts/research_plan_renderer.py<br/>拼装 research_plan.md]
+  PLAN --> HTML[scripts/report_convert.py<br/>research_plan.html]
+
+  subgraph ARTIFACTS[核心交付工件（写入 output dir）]
+    E[evidence_map.json]
+    H[hypotheses.json]
+    SD[study_designs.json]
+    PU[planning_units.json]
+    TT[topic_triage.json]
+    ES[evidence_strength.json]
+    TR[targeted_regeneration.json]
+    RT[research_trace.json]
+    MD[metadata.json]
+  end
+  ART --> ARTIFACTS
+            </div>
+          </div>
+          <div class="note">
+            <b>要点</b>：URPE 的“框架”是<strong>工件驱动</strong>（JSON/MD/HTML）而不是“文风驱动”。评审与迭代围绕可审计工件展开。
+          </div>
+        </section>
+
+        <section id="dataflow" class="card span-12 section" data-keywords="流程图 dataflow 工件 流转 p0 p1 p2 p3 evidence map hypotheses designs planning units plan trace">
+          <h2>流程图（工件/数据流转）</h2>
+          <div class="diagram">
+            <div class="mermaid">
+flowchart TD
+  A[Deep Research 完成<br/>interaction_final.json] --> B[report.md]
+  A --> C[sources.json]
+
+  B --> P0[P0: evidence 抽取/缺口/假设]
+  P0 --> EM[evidence_map.json]
+  P0 --> HY[hypotheses.json]
+  P0 --> SD[study_designs.json]
+
+  HY --> P1[P1: planning units 生成]
+  SD --> P1
+  EM --> P1
+  P1 --> PU[planning_units.json]
+
+  SD --> P2[P2: methodology lint]
+  PU --> P2
+  P2 --> LINT[methodology_lint 写入 research_trace.json]
+
+  PU --> P26[P2.5/2.6: targeted regeneration]
+  LINT --> P26
+  P26 --> TR[targeted_regeneration.json]
+  P26 --> PU
+
+  PU --> P3[P3: topic_triage + evidence_strength]
+  EM --> P3
+  C --> P3
+  P3 --> TT[topic_triage.json]
+  P3 --> ES[evidence_strength.json]
+
+  PU --> RENDER[渲染 research_plan.md（P3 硬门控）]
+  TT --> RENDER
+  ES --> RENDER
+  LINT --> RENDER
+  TR --> RENDER
+  RENDER --> PLAN[research_plan.md]
+  PLAN --> HTML[research_plan.html]
+            </div>
+          </div>
+          <div class="note warnnote">
+            <b>P3 是门</b>：没有“准入/降级/移出主文”的可观察效果，就不算 P3。
+          </div>
+        </section>
+
+        <section id="qcfix" class="card span-12 section" data-keywords="闭环 质控 修复 p2 p26 lint regeneration two-round whitelist drift attempt_history">
+          <h2>闭环图（P2 质控 → P2.6 定点修复）</h2>
+          <div class="diagram">
+            <div class="mermaid">
+stateDiagram-v2
+  [*] --> Generate : 生成 planning_units / designs
+  Generate --> Lint : methodology_lint
+  Lint --> Pass : status=pass
+  Lint --> NeedsReview : status=needs_review
+  Lint --> Blocked : status=blocked
+
+  NeedsReview --> Candidate : 候选筛选(阈值/次数)
+  Blocked --> Candidate : 候选筛选(阈值/次数)
+  Candidate --> Repair1 : Attempt #1\n定向修复 prompt
+  Repair1 --> Relint1 : 白名单 patch + 漂移检测\n再 lint
+  Relint1 --> Replace : 状态提升 或 缺失减少
+  Relint1 --> Stop : 无改善/仅人工项/漂移/超次数
+
+  Replace --> MaybeRepair2 : P2.6 二轮条件\n(剩余 auto-repairable)
+  MaybeRepair2 --> Repair2 : Attempt #2\n仅补“剩余缺失项”
+  Repair2 --> Relint2 : 再 lint
+  Relint2 --> Replace
+  Relint2 --> Stop
+            </div>
+          </div>
+          <p class="muted small">审计落盘：attempt_history 同时写入 planning_units.json 与 targeted_regeneration.json。</p>
+        </section>
+
+        <section id="p3gate" class="card span-12 section" data-keywords="门控 p3 gate topic triage evidence strength drop hold low speculative main plan">
+          <h2>门控图（P3：准入 research_plan 主文）</h2>
+          <div class="diagram">
+            <div class="mermaid">
+flowchart LR
+  PU[planning_units.json<br/>(path 单元)] --> TT[topic_triage<br/>go/hold/drop]
+  PU --> ES[evidence_strength<br/>high/moderate/low/speculative]
+
+  TT -->|drop| X[主文禁止进入]
+  TT -->|hold| H[仅进入待复核/附录区<br/>不进主路径]
+  TT -->|go| G[可进入主路径候选]
+
+  ES -->|low 或 speculative| L[确定性表述降级<br/>只进探索性/待验证]
+  ES -->|high 或 moderate| S[允许确定性摘要进入主文]
+
+  G --> R[research_plan.md 渲染器]
+  H --> R
+  L --> R
+  S --> R
+  R --> PLAN[research_plan.md 主文 + 附录]
+            </div>
+          </div>
+          <div class="note">
+            <b>硬规则</b>：drop 必须从主文消失；hold 必须降级位置；low/speculative 禁止写成确定性结论。
+          </div>
+        </section>
+
+        <section id="deliverables" class="card span-12 section" data-keywords="输出目录 交付物 output tree artifacts report plan html json">
+          <h2>交付物图（输出目录树）</h2>
+          <div class="diagram">
+            <div class="mermaid">
+flowchart TB
+  D[output/research-&lt;id&gt;/] --> R1[report.md]
+  D --> P1[research_plan.md]
+  D --> P2[research_plan.html]
+  D --> J1[planning_units.json]
+  D --> J2[evidence_map.json]
+  D --> J3[hypotheses.json]
+  D --> J4[study_designs.json]
+  D --> J5[topic_triage.json]
+  D --> J6[evidence_strength.json]
+  D --> J7[targeted_regeneration.json]
+  D --> J8[research_trace.json]
+  D --> M[metadata.json]
+  D --> S[sources.json]
+            </div>
+          </div>
+          <p class="muted small">这棵树就是“产品交付物”。框架评审以这些文件是否齐全、门控是否生效为准。</p>
+        </section>
+      </div>
+
+      <p class="foot">
+        提示：本页图形来自 Mermaid（浏览器渲染）。如离线环境禁用 CDN，可把 Mermaid 脚本改为本地文件引用。
+      </p>
+    </div>
+
+    <script>
+      (function () {
+        const input = document.getElementById("q");
+        const blocks = Array.from(document.querySelectorAll("[data-keywords]"));
+
+        function clearHits() {
+          blocks.forEach((b) => b.classList.remove("hitmark"));
+        }
+
+        function apply(q) {
+          const t = (q || "").trim().toLowerCase();
+          if (!t) {
+            clearHits();
+            blocks.forEach((b) => (b.style.display = ""));
+            return;
+          }
+          const parts = t.split(/\s+/g).filter(Boolean);
+          blocks.forEach((b) => {
+            const k = (b.getAttribute("data-keywords") || "").toLowerCase();
+            const hit = parts.every((p) => k.includes(p));
+            b.style.display = hit ? "" : "none";
+            b.classList.toggle("hitmark", hit);
+          });
+        }
+
+        input.addEventListener("input", (e) => apply(e.target.value));
+        apply("");
+      })();
+    </script>
+    <script>
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: "dark",
+        securityLevel: "loose",
+        flowchart: { curve: "basis" },
+        themeVariables: {
+          primaryColor: "rgba(124,58,237,0.22)",
+          primaryTextColor: "rgba(255,255,255,0.92)",
+          primaryBorderColor: "rgba(255,255,255,0.16)",
+          lineColor: "rgba(255,255,255,0.35)",
+          secondaryColor: "rgba(34,197,94,0.18)",
+          tertiaryColor: "rgba(245,158,11,0.14)",
+          background: "transparent",
+          fontFamily:
+            'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+        },
+      });
+    </script>
+  </body>
+</html>
+

@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URPE 项目汇报单页</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #121b2f;
+      --panel-2: #1a2640;
+      --text: #e8eefc;
+      --muted: #9fb0d3;
+      --accent: #6ea8ff;
+      --ok: #2ecc71;
+      --warn: #f39c12;
+      --danger: #e74c3c;
+      --line: #2c3d63;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 10% 10%, #1a2542 0%, var(--bg) 45%);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .page {
+      width: min(1600px, 96vw);
+      margin: 20px auto 28px;
+    }
+    .hero {
+      background: linear-gradient(140deg, #152344, #111b33);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 30px;
+      letter-spacing: 0.4px;
+    }
+    .subtitle {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 12px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .span-12 { grid-column: span 12; }
+    .span-8 { grid-column: span 8; }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+    @media (max-width: 1200px) {
+      .span-8, .span-4, .span-6 { grid-column: span 12; }
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      border-left: 4px solid var(--accent);
+      padding-left: 10px;
+    }
+    p { margin: 8px 0; }
+    .muted { color: var(--muted); }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      margin-right: 6px;
+      margin-bottom: 6px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: #c7d9ff;
+    }
+    .quote {
+      background: #0f1728;
+      border: 1px solid #273a61;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+    .source {
+      font-size: 11px;
+      color: #91a6d1;
+      margin-top: 6px;
+    }
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .node {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid #2d446f;
+      background: #17233d;
+      font-size: 13px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .arrow {
+      color: #8eb4ff;
+      font-weight: 700;
+      font-size: 18px;
+      padding: 0 2px;
+    }
+    .layers {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .layer {
+      border: 1px solid #2d446f;
+      border-left: 5px solid var(--accent);
+      border-radius: 10px;
+      background: #16233b;
+      padding: 9px 11px;
+      font-size: 13px;
+    }
+    .layer b { color: #d8e5ff; }
+    .arch-wrap {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 12px;
+      align-items: stretch;
+    }
+    .arch-stack {
+      border: 1px solid #2d446f;
+      border-radius: 12px;
+      background: #101a2f;
+      padding: 10px;
+    }
+    .arch-node {
+      border: 1px solid #345186;
+      background: linear-gradient(140deg, #193055, #172743);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: 0;
+      font-size: 13px;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .arch-node b {
+      color: #e6efff;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .arch-node span {
+      color: #b8caef;
+      text-align: right;
+      font-size: 12px;
+    }
+    .arch-arrow {
+      text-align: center;
+      color: #7fb1ff;
+      font-weight: 700;
+      font-size: 18px;
+      margin: 4px 0;
+      line-height: 1;
+    }
+    .arch-side {
+      border: 1px dashed #3a568d;
+      border-radius: 12px;
+      background: #14213a;
+      padding: 10px;
+      font-size: 12px;
+    }
+    .arch-side h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: #d8e5ff;
+    }
+    .arch-side ul {
+      margin: 0;
+      padding-left: 16px;
+    }
+    .arch-side li {
+      margin: 6px 0;
+      color: #b6c7eb;
+    }
+    @media (max-width: 1200px) {
+      .arch-wrap {
+        grid-template-columns: 1fr;
+      }
+    }
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .box {
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+    }
+    .before { border: 1px solid #6b2e2a; background: #2a1717; }
+    .after { border: 1px solid #2d6b47; background: #182a20; }
+    ul { margin: 8px 0 0 18px; padding: 0; }
+    li { margin: 5px 0; }
+    .artifact-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .artifact {
+      border: 1px solid #2d446f;
+      background: #16233b;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12px;
+      text-align: center;
+    }
+    @media (max-width: 1200px) {
+      .artifact-grid { grid-template-columns: repeat(2, 1fr); }
+      .compare { grid-template-columns: 1fr; }
+    }
+    .roadmap {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .road-item {
+      border: 1px solid #2d446f;
+      border-radius: 9px;
+      background: #17233b;
+      padding: 10px;
+      font-size: 13px;
+    }
+    .road-item b { color: #d8e5ff; }
+    @media (max-width: 1200px) {
+      .roadmap { grid-template-columns: 1fr; }
+    }
+    .footer {
+      margin-top: 14px;
+      background: #111a2e;
+      border: 1px solid #2f436b;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="hero">
+      <h1>agent-deep-research 项目汇报（一页版）</h1>
+      <div class="subtitle">从 Deep Research 工具链，演进为“多阶段门控的科研规划流水线（URPE）”</div>
+    </div>
+
+    <div class="grid">
+      <!-- 1. 项目定位 -->
+      <section class="card span-12">
+        <h2>1. 项目定位</h2>
+        <p><b>项目是什么：</b>基于 Google Gemini Interactions API 的通用 AI Agent Skill，面向 Cursor/Codex/Claude Code 等代理。</p>
+        <p><b>解决什么问题：</b>把“深度研究长报告”升级为“可审计、可复盘、可门控”的科研规划产物链。</p>
+        <p><b>为什么不只是 Gemini 的壳：</b>项目已经具备本地状态管理、结构化 JSON 契约、方法学质控、定点修复和主文门控能力。</p>
+        <div class="quote">
+          “核心目标是让不同代理具备：深度研究能力、RAG 研究与问答、稳定 JSON 输出契约、可复盘可审计的本地状态与结构化产物。”
+          <div class="source">来源：`项目总结与完善路线图.md`</div>
+        </div>
+      </section>
+
+      <!-- 2. 原始端到端流程图 -->
+      <section class="card span-12">
+        <h2>2. 原始端到端流程图</h2>
+        <div class="flow">
+          <div class="node">用户输入</div><div class="arrow">→</div>
+          <div class="node">research start</div><div class="arrow">→</div>
+          <div class="node">grounding / store / context</div><div class="arrow">→</div>
+          <div class="node">Gemini Deep Research</div><div class="arrow">→</div>
+          <div class="node">report / sources / metadata</div><div class="arrow">→</div>
+          <div class="node">URPE 规划抽取</div><div class="arrow">→</div>
+          <div class="node">methodology lint</div><div class="arrow">→</div>
+          <div class="node">targeted regeneration</div><div class="arrow">→</div>
+          <div class="node">P3.0 topic_triage + evidence_strength</div><div class="arrow">→</div>
+          <div class="node">main plan gate</div><div class="arrow">→</div>
+          <div class="node">最终 research_plan 主文</div>
+        </div>
+      </section>
+
+      <!-- 3. 系统框架图 -->
+      <section class="card span-8">
+        <h2>3. 系统框架图</h2>
+        <div class="arch-wrap">
+          <div class="arch-stack">
+            <div class="arch-node">
+              <b>Deep Research 层</b>
+              <span>异步检索/综合<br/>产出 report 与 sources</span>
+            </div>
+            <div class="arch-arrow">↓</div>
+            <div class="arch-node">
+              <b>URPE 规划层</b>
+              <span>抽取 evidence/gap/hypothesis/path<br/>形成 planning units</span>
+            </div>
+            <div class="arch-arrow">↓</div>
+            <div class="arch-node">
+              <b>方法学质控层</b>
+              <span>Prediction/MR/TTE 规则检查<br/>输出 pass/needs_review/blocked</span>
+            </div>
+            <div class="arch-arrow">↓</div>
+            <div class="arch-node">
+              <b>有限自动修复层</b>
+              <span>仅修失败路径<br/>白名单 patch + 漂移检测</span>
+            </div>
+            <div class="arch-arrow">↓</div>
+            <div class="arch-node">
+              <b>P3.0 判断门控层</b>
+              <span>topic_triage + evidence_strength<br/>决定主文准入</span>
+            </div>
+          </div>
+          <div class="arch-side">
+            <h3>框架输出（可审计）</h3>
+            <ul>
+              <li>`report.md` / `research_plan.md`</li>
+              <li>`planning_units.json`</li>
+              <li>`research_plan_trace.json`</li>
+              <li>`topic_triage.json`</li>
+              <li>`evidence_strength.json`</li>
+              <li>`targeted_regeneration.json`</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+      <section class="card span-4">
+        <h2>关键标签</h2>
+        <span class="pill">规划化</span>
+        <span class="pill">结构化工件</span>
+        <span class="pill">可审计</span>
+        <span class="pill">可复盘</span>
+        <span class="pill">方法学质控</span>
+        <span class="pill">有限自动修复</span>
+        <span class="pill">门控准入</span>
+      </section>
+
+      <!-- 4. 真实产物示例 -->
+      <section class="card span-12">
+        <h2>4. 真实产物示例（来自现有文件）</h2>
+        <div class="compare">
+          <div class="box" style="border:1px solid #2d446f;background:#16233b;">
+            <b>① 原始 report 的研究叙事能力</b>
+            <div class="quote">
+              “本报告提出三个具有颠覆性和原创性的具体研究方向……结合 TTE、MR 和机制验证，目标重塑国际临床实践指南。”
+              <div class="source">来源：`research-output/research-v1_ChdtaEc1Y/report.md.utf8.md`</div>
+            </div>
+          </div>
+          <div class="box" style="border:1px solid #2d446f;background:#16233b;">
+            <b>② 旧版 research_plan 暴露的问题</b>
+            <div class="quote">
+              “未自动识别到证据缺口条目……未自动生成可检验假设……未检测到清晰的研究路径描述……”
+              <div class="source">来源：`research-output/research-v1_ChdtaEc1Y/research_plan.md`</div>
+            </div>
+          </div>
+          <div class="box" style="border:1px solid #2d446f;background:#16233b;">
+            <b>③ 输出契约/结构化产物</b>
+            <div class="quote">
+              “输入层、过程层、结果层、规划层：`input_query.txt`、`polls/`、`report.md`、`planning_units.json`、`research_plan_trace.json` …”
+              <div class="source">来源：`项目总结与完善路线图.md`</div>
+            </div>
+          </div>
+          <div class="box" style="border:1px solid #2d446f;background:#16233b;">
+            <b>④ 新增判断层的变化</b>
+            <div class="quote">
+              “选题筛选摘要：go=0, hold=0, drop=4；证据强度摘要：high=4；自动修复摘要：候选4，改善4。”
+              <div class="source">来源：`research-output/research-v1_ChdtaEc1Y/research_plan.md`</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 本轮优化价值 -->
+      <section class="card span-12">
+        <h2>5. 本轮优化价值（Before / After）</h2>
+        <div class="compare">
+          <div class="box before">
+            <b>Before：长文生成阶段</b>
+            <ul>
+              <li>只有 deep research / 长文生成</li>
+              <li>叙事强，但规划空槽多</li>
+              <li>缺口、假设、路径常不完整</li>
+              <li>无门控直接进主文</li>
+            </ul>
+          </div>
+          <div class="box after">
+            <b>After：多阶段门控流水线</b>
+            <ul>
+              <li>有 `planning_units` 作为规划中间层</li>
+              <li>有 `methodology lint` 规则化检查</li>
+              <li>有 `pass / needs_review / blocked` 状态分级</li>
+              <li>有 `targeted regeneration` 定点修复</li>
+              <li>有 `topic_triage / evidence_strength` 判断层</li>
+              <li>主文按 gate 准入，不再“全量直出”</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. 一次运行产物 -->
+      <section class="card span-12">
+        <h2>6. 一次运行现在会产出什么</h2>
+        <p class="muted">输出目录：`research-output/research-<id>/`</p>
+        <div class="artifact-grid">
+          <div class="artifact">report.md</div>
+          <div class="artifact">sources.json</div>
+          <div class="artifact">metadata.json</div>
+          <div class="artifact">planning_units.json</div>
+          <div class="artifact">research_plan.md</div>
+          <div class="artifact">research_plan_trace.json</div>
+          <div class="artifact">topic_triage.json</div>
+          <div class="artifact">evidence_strength.json</div>
+          <div class="artifact">targeted_regeneration.json</div>
+          <div class="artifact">research_plan.html</div>
+        </div>
+      </section>
+
+      <!-- 7. 下一步路线图 -->
+      <section class="card span-12">
+        <h2>7. 下一步路线图</h2>
+        <div class="roadmap">
+          <div class="road-item">
+            <b>① 继续收口 `research.py`</b>
+            <p class="muted">进一步保持 orchestrator 薄层化，降低维护风险与回归成本。</p>
+          </div>
+          <div class="road-item">
+            <b>② 抽规则层（methodology / p3 rules）</b>
+            <p class="muted">把评分阈值与规则模板从流程代码分离，提升可配置与可解释性。</p>
+          </div>
+          <div class="road-item">
+            <b>③ 下一阶段做 `scientific_review`</b>
+            <p class="muted">在“结构/质控/修复/初步门控”之上，补科学判断层，形成更强审稿能力。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="footer">
+      当前项目所处阶段：已从 Deep Research CLI 工具链，演进为具备规划、质控、有限修复与初步门控能力的科研规划流水线。
+    </div>
+  </div>
+</body>
+</html>
+
